@@ -60,14 +60,14 @@ export default function Shell() {
       {/* Sidebar desktop */}
       <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-[#e2dccf] sticky top-0 h-screen">
         <div className="p-5 border-b border-[#e2dccf] flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-[#2B5238] text-white flex items-center justify-center">
-            <BookOpenText size={20} weight="bold" />
+          <div className="h-12 w-12 rounded-full bg-[#f0ede4] ring-1 ring-[#e2dccf] flex items-center justify-center overflow-hidden shrink-0">
+            <img src="/logo-pondok.png" alt="Logo Pondok Pesantren Riyadhul Huda" className="h-11 w-11 object-contain" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="text-[10px] uppercase tracking-widest text-[#5c5a52]">
-              TMI Riyadhul Huda
+              Pondok Pesantren
             </div>
-            <div className="font-display text-base leading-tight">E-Learning</div>
+            <div className="font-display text-base leading-tight">Riyadhul Huda</div>
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
@@ -126,7 +126,10 @@ export default function Shell() {
           >
             <List size={20} weight="bold" />
           </button>
-          <div className="lg:hidden font-display text-lg">TMI · E-Learning</div>
+          <div className="lg:hidden flex items-center gap-2">
+            <img src="/logo-pondok.png" alt="Logo" className="h-8 w-8 object-contain" />
+            <div className="font-display text-base leading-tight">Riyadhul Huda</div>
+          </div>
           <div className="flex-1" />
           <div className="relative">
             <button
@@ -193,7 +196,12 @@ export default function Shell() {
         <div className="lg:hidden fixed inset-0 z-50 bg-black/40" onClick={() => setMobileOpen(false)}>
           <div className="absolute left-0 top-0 bottom-0 w-72 bg-white border-r border-[#e2dccf] flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-[#e2dccf] flex items-center justify-between">
-              <div className="font-display text-lg">Menu</div>
+              <div className="flex items-center gap-3">
+                <div className="h-10 w-10 rounded-full bg-[#f0ede4] ring-1 ring-[#e2dccf] flex items-center justify-center overflow-hidden">
+                  <img src="/logo-pondok.png" alt="Logo" className="h-9 w-9 object-contain" />
+                </div>
+                <div className="font-display text-lg leading-tight">Riyadhul Huda</div>
+              </div>
               <button onClick={() => setMobileOpen(false)} className="h-10 w-10 rounded-lg border border-[#e2dccf] flex items-center justify-center">
                 <X size={18} weight="bold" />
               </button>

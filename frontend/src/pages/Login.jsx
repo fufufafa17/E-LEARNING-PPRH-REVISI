@@ -29,15 +29,16 @@ export default function Login() {
   return (
     <div className="min-h-screen grain bg-[#f5f3ec] flex items-stretch">
       <div className="hidden lg:flex flex-col justify-between w-1/2 relative overflow-hidden bg-[#2B5238] text-white p-14">
-        <div className="flex items-center gap-3 relative z-10">
-          <div className="h-12 w-12 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center">
-            <BookOpenText size={24} weight="bold" />
+        <div className="flex items-center gap-4 relative z-10">
+          <div className="h-16 w-16 rounded-full bg-white ring-2 ring-white/30 flex items-center justify-center overflow-hidden shrink-0">
+            <img src="/logo-pondok.png" alt="Logo Pondok Pesantren Riyadhul Huda" className="h-14 w-14 object-contain" />
           </div>
           <div>
             <div className="text-xs uppercase tracking-[0.2em] text-white/70">
-              TMI Riyadhul Huda
+              Pondok Pesantren
             </div>
-            <div className="font-display text-2xl">Sistem E-Learning</div>
+            <div className="font-display text-2xl leading-tight">Riyadhul Huda</div>
+            <div className="text-white/60 text-xs mt-0.5">Sistem E-Learning · TMI</div>
           </div>
         </div>
         <div className="relative z-10 max-w-md">
@@ -66,14 +67,14 @@ export default function Login() {
           data-testid="login-form"
         >
           <div className="lg:hidden flex items-center gap-3 mb-8">
-            <div className="h-11 w-11 rounded-xl bg-[#2B5238] text-white flex items-center justify-center">
-              <BookOpenText size={22} weight="bold" />
+            <div className="h-12 w-12 rounded-full bg-[#f0ede4] ring-1 ring-[#e2dccf] flex items-center justify-center overflow-hidden">
+              <img src="/logo-pondok.png" alt="Logo Pondok Pesantren Riyadhul Huda" className="h-11 w-11 object-contain" />
             </div>
             <div>
               <div className="text-[10px] uppercase tracking-widest text-[#5c5a52]">
-                TMI Riyadhul Huda
+                Pondok Pesantren
               </div>
-              <div className="font-display text-lg">E-Learning</div>
+              <div className="font-display text-lg leading-tight">Riyadhul Huda</div>
             </div>
           </div>
 
