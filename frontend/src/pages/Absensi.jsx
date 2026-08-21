@@ -3,7 +3,7 @@ import { api, fmtError } from "@/lib/api";
 import { Section, Btn, Select, TextInput, Pill, EmptyState } from "@/components/kit";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
-import { X } from "@phosphor-icons/react";
+import { X, MagnifyingGlass, CaretDown, Check } from "@phosphor-icons/react";
 
 const HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -32,6 +32,71 @@ export default function Absensi() {
         </div>
         {tab === "guru" ? <AbsensiGuruTab user={user} /> : <AbsensiSantriTab user={user} />}
       </Section>
+    </div>
+  );
+}
+
+function GuruCombobox({ users, value, onChange, testId }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const ref = useRef(null);
+  useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, []);
+  const selected = users.find(u => u.id === value);
+  const filtered = users.filter(u => u.name.toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div ref={ref} className="relative min-w-[220px]">
+      <span className="block text-xs font-semibold uppercase tracking-wide text-[#5c5a52] mb-2">Guru</span>
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        className="w-full h-12 px-3 rounded-lg border border-[#e2dccf] bg-white flex items-center justify-between text-sm hover:bg-[#f0ede4]"
+        data-testid={testId}
+      >
+        <span className={selected ? "" : "text-[#5c5a52]"}>{selected ? selected.name : "Semua Guru"}</span>
+        <CaretDown size={14} weight="bold" className="text-[#5c5a52]" />
+      </button>
+      {open && (
+        <div className="absolute z-40 mt-1 w-full card-flat p-2 max-h-80 overflow-y-auto">
+          <div className="relative mb-2">
+            <MagnifyingGlass size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#5c5a52]" />
+            <input
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari nama guru…"
+              className="w-full h-10 pl-9 pr-3 rounded-lg border border-[#e2dccf] bg-white text-sm focus:outline-none focus:ring-2 focus:ring-[#2B5238]"
+              data-testid="guru-search-input"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => { onChange(""); setOpen(false); setQ(""); }}
+            className={`w-full text-left px-3 py-2 rounded-md text-sm ${value === "" ? "bg-[#f0ede4] font-semibold" : "hover:bg-[#f0ede4]"}`}
+            data-testid="guru-option-all"
+          >
+            Semua Guru
+          </button>
+          {filtered.map(u => (
+            <button
+              key={u.id}
+              type="button"
+              onClick={() => { onChange(u.id); setOpen(false); setQ(""); }}
+              className={`w-full text-left px-3 py-2 rounded-md text-sm flex items-center justify-between ${value === u.id ? "bg-[#f0ede4] font-semibold" : "hover:bg-[#f0ede4]"}`}
+              data-testid={`guru-option-${u.id}`}
+            >
+              <span className="truncate">{u.name}</span>
+              {value === u.id && <Check size={14} weight="bold" />}
+            </button>
+          ))}
+          {filtered.length === 0 && (
+            <div className="p-4 text-center text-sm text-[#5c5a52]">Tidak ditemukan</div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -101,10 +166,12 @@ function AbsensiGuruTab({ user }) {
       <div className="flex flex-wrap gap-3 items-end mb-4">
         <TextInput label="Tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} testId="absensi-guru-tanggal" />
         {user.role === "admin" && (
-          <Select label="Guru" value={guruFilter} onChange={(e) => setGuruFilter(e.target.value)} testId="absensi-guru-filter">
-            <option value="">Semua Guru</option>
-            {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </Select>
+          <GuruCombobox
+            users={users}
+            value={guruFilter}
+            onChange={setGuruFilter}
+            testId="absensi-guru-filter"
+          />
         )}
       </div>
 
