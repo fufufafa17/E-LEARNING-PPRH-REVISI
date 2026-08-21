@@ -74,7 +74,7 @@ export default function App() {
               }
             />
             <Route path="izin" element={<Izin />} />
-            <Route path="kelas" element={<KelasView />} />
+            <Route path="kelas" element={<Guard roles={["guru"]}><KelasView /></Guard>} />
             <Route
               path="audit-log"
               element={

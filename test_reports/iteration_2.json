@@ -1,0 +1,22 @@
+{
+  "summary": "Targeted bug-fix verification for 'Kelas Saya' sidebar visibility & /kelas route guard. All 5 test scenarios PASSED. Admin no longer sees 'Kelas Saya' in desktop sidebar or mobile drawer; direct URL /kelas as admin correctly redirects to /dashboard. Guru sees 'Kelas Saya' menu, can navigate via click, and direct URL access renders KelasView normally. All other admin menu items (Dasbor, Pengguna, Data Master, Jadwal, KBM Harian, Soal Ujian, Rekap Soal, Izin Guru, Audit Log) remain intact.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Fix is correct and minimal: NAV entry '/kelas' roles set to ['guru'] only in Shell.jsx; App.js /kelas route wrapped in <Guard roles=['guru']>. Both sidebar filter (client-side hide) and route guard (defense-in-depth) work together as expected."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (5/5 scenarios passed)"},
+  "test_credentials": "Admin: salamalfi612@gmail.com / admin123. Test guru created dynamically via API (testguru_<rand>@example.com / guru12345) and cleaned up after test.",
+  "seed_data_creation": "Created and deleted one temporary guru user during test; no residual data.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Bug fix for admin seeing 'Kelas Saya' is verified working on preview. Auth uses Bearer token in localStorage (tmi_token), not cookies — for any future browser-side fetch(), pass Authorization: Bearer <token> header explicitly. Login testids: login-email, login-password, login-submit. Sidebar nav testids: nav-<path> (e.g. nav-kelas, nav-users). Mobile hamburger: open-menu. Logout: logout-btn.",
+  "rca of the issue": "Original bug: Shell.jsx NAV had '/kelas' with roles: ['guru','admin'], so admin sidebar included 'Kelas Saya'. Fix removed 'admin' from that entry and added a role guard on the /kelas route in App.js so direct URL access by admin also redirects to /dashboard. Verified via Playwright: admin sidebar/mobile drawer no longer show the item, and /kelas visit as admin ends up at /dashboard, while guru retains full access."
+}

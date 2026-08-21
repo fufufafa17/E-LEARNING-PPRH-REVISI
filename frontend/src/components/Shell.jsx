@@ -27,7 +27,7 @@ const NAV = [
   { to: "/kbm", label: "KBM Harian", icon: ChalkboardTeacher, roles: ["guru", "admin"] },
   { to: "/ujian", label: "Soal Ujian", icon: FileText, roles: ["guru", "admin"] },
   { to: "/rekap-soal", label: "Rekap Soal", icon: ClipboardText, roles: ["admin"] },
-  { to: "/kelas", label: "Kelas Saya", icon: BookOpenText, roles: ["guru", "admin"] },
+  { to: "/kelas", label: "Kelas Saya", icon: BookOpenText, roles: ["guru"] },
   { to: "/izin", label: "Izin Guru", icon: Envelope, roles: ["admin", "guru"] },
   { to: "/audit-log", label: "Audit Log", icon: ShieldCheck, roles: ["admin"] },
 ];
