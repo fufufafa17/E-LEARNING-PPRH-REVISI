@@ -59,18 +59,16 @@ export default function Shell() {
   const items = NAV.filter((n) => n.roles.includes(user?.role));
 
   return (
-    <div className="min-h-screen bg-[#f5f3ec] flex">
+    <div className="min-h-screen bg-[#fafaf7] flex">
       {/* Sidebar desktop */}
-      <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-[#e2dccf] sticky top-0 h-screen">
-        <div className="p-5 border-b border-[#e2dccf] flex items-center gap-3">
-          <div className="h-12 w-12 rounded-full bg-[#f0ede4] ring-1 ring-[#e2dccf] flex items-center justify-center overflow-hidden shrink-0">
-            <img src="/logo-pondok.png" alt="Logo Pondok Pesantren Riyadhul Huda" className="h-11 w-11 object-contain" />
+      <aside className="hidden lg:flex flex-col w-64 bg-white border-r border-[#ececea] sticky top-0 h-screen">
+        <div className="p-5 border-b border-[#ececea] flex items-center gap-3">
+          <div className="h-11 w-11 rounded-2xl bg-[#f4f2ec] flex items-center justify-center overflow-hidden shrink-0">
+            <img src="/logo-pondok.png" alt="Logo Pondok Pesantren Riyadhul Huda" className="h-10 w-10 object-contain" />
           </div>
           <div className="min-w-0">
-            <div className="text-[10px] uppercase tracking-widest text-[#5c5a52]">
-              Pondok Pesantren
-            </div>
             <div className="font-display text-base leading-tight">Riyadhul Huda</div>
+            <div className="text-[11px] text-[#6b6a63] leading-tight">E-Learning · TMI</div>
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
@@ -121,7 +119,7 @@ export default function Shell() {
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 bg-white border-b border-[#e2dccf] h-16 flex items-center px-4 lg:px-8">
+        <header className="sticky top-0 z-30 bg-white border-b border-[#ececea] h-16 flex items-center px-4 lg:px-8">
           <button
             className="lg:hidden mr-3 h-10 w-10 rounded-lg border border-[#e2dccf] flex items-center justify-center"
             onClick={() => setMobileOpen(true)}

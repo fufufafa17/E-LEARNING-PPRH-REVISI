@@ -1,21 +1,22 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600;700;800&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --bg-app: #f5f3ec;
+  --bg-app: #fafaf7;
   --bg-surface: #ffffff;
-  --bg-hover: #f0ede4;
-  --border-1: #e2dccf;
-  --border-2: #c5bca5;
-  --text-1: #1a1916;
-  --text-2: #5c5a52;
+  --bg-hover: #f4f2ec;
+  --border-1: #ececea;
+  --border-2: #d8d5cd;
+  --text-1: #14150f;
+  --text-2: #6b6a63;
   --text-3: #a6a39c;
-  --brand: #2b5238;
-  --brand-hover: #1e3b28;
-  --accent: #d47b36;
-  --accent-hover: #bd692c;
+  --brand: #16a34a;
+  --brand-solid: #2B5238;
+  --brand-hover: #14401f;
+  --accent: #eab308;
+  --accent-hover: #ca8a04;
 }
 
 html,
@@ -27,9 +28,11 @@ body,
 
 body {
   margin: 0;
-  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Onest", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.005em;
 }
 
 h1,
@@ -37,32 +40,34 @@ h2,
 h3,
 h4,
 .font-display {
-  font-family: "Fraunces", "DM Sans", serif;
-  letter-spacing: -0.01em;
+  font-family: "Onest", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 
 @layer base {
   :root {
-    --background: 45 30% 94%;
-    --foreground: 40 6% 10%;
+    --background: 50 20% 97%;
+    --foreground: 60 8% 8%;
     --card: 0 0% 100%;
-    --card-foreground: 40 6% 10%;
+    --card-foreground: 60 8% 8%;
     --popover: 0 0% 100%;
-    --popover-foreground: 40 6% 10%;
+    --popover-foreground: 60 8% 8%;
     --primary: 143 32% 25%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 45 25% 90%;
-    --secondary-foreground: 40 6% 10%;
-    --muted: 45 25% 92%;
-    --muted-foreground: 40 5% 36%;
-    --accent: 27 66% 52%;
+    --secondary: 45 15% 94%;
+    --secondary-foreground: 60 8% 8%;
+    --muted: 45 12% 94%;
+    --muted-foreground: 60 5% 40%;
+    --accent: 43 96% 48%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 65% 45%;
     --destructive-foreground: 0 0% 100%;
-    --border: 40 20% 84%;
-    --input: 40 20% 84%;
+    --border: 40 8% 90%;
+    --input: 40 8% 90%;
     --ring: 143 32% 25%;
-    --radius: 0.75rem;
+    --radius: 1rem;
   }
 }
 
@@ -78,7 +83,11 @@ h4,
 .card-flat {
   background: var(--bg-surface);
   border: 1px solid var(--border-1);
-  border-radius: 14px;
+  border-radius: 16px;
+  transition: border-color 0.15s ease;
+}
+.card-flat:hover {
+  border-color: var(--border-2);
 }
 
 .status-pill {
@@ -90,49 +99,51 @@ h4,
   font-size: 12px;
   font-weight: 600;
   border: 1px solid transparent;
+  letter-spacing: -0.01em;
 }
 
 .pill-approved,
 .pill-hadir {
-  background: #e8f2ec;
-  color: #1a4228;
-  border-color: #bce3cd;
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: #a7f3d0;
 }
 .pill-pending,
 .pill-izin,
 .pill-menunggu {
-  background: #fef3e6;
-  color: #8f4b0e;
-  border-color: #fce1c2;
+  background: #fef9c3;
+  color: #854d0e;
+  border-color: #fde68a;
 }
 .pill-rejected,
 .pill-alpa {
-  background: #faecec;
-  color: #872727;
-  border-color: #f3cece;
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #fecaca;
 }
 .pill-sakit {
-  background: #ebf2fa;
-  color: #234c7a;
-  border-color: #c7def5;
+  background: #e0f2fe;
+  color: #0c4a6e;
+  border-color: #bae6fd;
 }
 .pill-terlambat {
-  background: #f5ece1;
-  color: #7a5323;
-  border-color: #ebd3b9;
+  background: #ffedd5;
+  color: #7c2d12;
+  border-color: #fed7aa;
 }
 .pill-belum {
-  background: #ecebe6;
-  color: #4a473f;
-  border-color: #d8d3c4;
+  background: #f4f4f5;
+  color: #52525b;
+  border-color: #e4e4e7;
 }
 
 .btn-brand {
-  background: var(--brand);
+  background: var(--brand-solid);
   color: white;
   transition:
-    background-color 0.2s ease,
-    transform 0.15s ease;
+    background-color 0.18s ease,
+    transform 0.12s ease;
+  letter-spacing: -0.01em;
 }
 .btn-brand:hover {
   background: var(--brand-hover);
@@ -142,17 +153,23 @@ h4,
 }
 
 ::selection {
-  background: #2b5238;
+  background: #2B5238;
   color: #fff;
 }
 
-.grain::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.035;
-  z-index: 0;
-  background-image: radial-gradient(#000 1px, transparent 1px);
-  background-size: 3px 3px;
+/* subtle scrollbar */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #dcdbd4;
+  border-radius: 10px;
+  border: 2px solid var(--bg-app);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #c5c3ba;
 }
