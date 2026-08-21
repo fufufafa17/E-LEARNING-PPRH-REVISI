@@ -831,6 +831,124 @@ async def export_rekap_nilai(kelas_id: str, user: dict = Depends(get_current_use
     return Response(content=pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f"inline; filename=\"rekap-nilai.pdf\""})
 
+# ========== REKAP PERIODE (Absensi Guru & Santri) ==========
+HARI_ID = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
+
+def _dates_in_range(start_iso: str, end_iso: str):
+    from datetime import date as _date, timedelta as _td
+    s = _date.fromisoformat(start_iso)
+    e = _date.fromisoformat(end_iso)
+    d = s
+    while d <= e:
+        yield d
+        d = d + _td(days=1)
+
+@api.get("/rekap-absensi-guru")
+async def rekap_absensi_guru(
+    from_: str = Query(..., alias="from"),
+    to: str = Query(...),
+    guru_id: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
+    q_guru: Dict[str, Any] = {"role": "guru"}
+    if user["role"] != "admin":
+        q_guru["id"] = user["id"]
+    elif guru_id:
+        q_guru["id"] = guru_id
+    gurus = await db.users.find(q_guru, {"_id": 0, "password_hash": 0}).to_list(500)
+    jadwals = await db.jadwal.find({}, {"_id": 0}).to_list(2000)
+    holidays = {k["tanggal"] async for k in db.kalender.find({"jenis": "libur"}, {"_id": 0})}
+    absensis = await db.absensi_guru.find(
+        {"tanggal": {"$gte": from_, "$lte": to}}, {"_id": 0}
+    ).to_list(5000)
+    rows = []
+    for g in gurus:
+        my_jadwal = [j for j in jadwals if j["guru_id"] == g["id"]]
+        total_sesi = 0
+        for d in _dates_in_range(from_, to):
+            iso = d.isoformat()
+            if iso in holidays:
+                continue
+            hari = HARI_ID[d.weekday()]
+            total_sesi += sum(1 for j in my_jadwal if j["hari"] == hari)
+        sudah = len([a for a in absensis if a["guru_id"] == g["id"]])
+        belum = max(0, total_sesi - sudah)
+        persen = round((sudah / total_sesi) * 100, 1) if total_sesi else 0.0
+        rows.append({
+            "guru_id": g["id"], "guru_nama": g.get("name", "-"),
+            "total_sesi": total_sesi, "sudah_absen": sudah,
+            "belum_absen": belum, "persen": persen,
+        })
+    rows.sort(key=lambda r: r["guru_nama"].lower())
+    return {"rows": rows, "from": from_, "to": to}
+
+@api.get("/rekap-absensi-santri")
+async def rekap_absensi_santri(
+    from_: str = Query(..., alias="from"),
+    to: str = Query(...),
+    kelas_id: str = Query(...),
+    user: dict = Depends(get_current_user),
+):
+    santris = await db.santri.find({"kelas_id": kelas_id}, {"_id": 0}).to_list(500)
+    absensis = await db.absensi_santri.find(
+        {"kelas_id": kelas_id, "tanggal": {"$gte": from_, "$lte": to}}, {"_id": 0}
+    ).to_list(5000)
+    per: Dict[str, Any] = {
+        s["id"]: {"santri_id": s["id"], "nama": s["nama"], "nis": s["nis"],
+                  "Hadir": 0, "Izin": 0, "Sakit": 0, "Alpa": 0, "Terlambat": 0}
+        for s in santris
+    }
+    for a in absensis:
+        for it in a.get("items", []):
+            sid = it.get("santri_id"); st = it.get("status")
+            if sid in per and st in per[sid]:
+                per[sid][st] += 1
+    rows = []
+    for v in per.values():
+        total = v["Hadir"] + v["Izin"] + v["Sakit"] + v["Alpa"] + v["Terlambat"]
+        persen = round((v["Hadir"] / total) * 100, 1) if total else 0.0
+        rows.append({**v, "total_sesi": total, "persen_hadir": persen})
+    rows.sort(key=lambda r: r["nama"].lower())
+    return {"rows": rows, "from": from_, "to": to}
+
+@api.get("/export/rekap-absensi-guru.pdf")
+async def export_rekap_absensi_guru(
+    from_: str = Query(..., alias="from"),
+    to: str = Query(...),
+    guru_id: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
+    d = await rekap_absensi_guru(from_, to, guru_id, user)
+    rows = [[r["guru_nama"], str(r["total_sesi"]), str(r["sudah_absen"]),
+             str(r["belum_absen"]), f"{r['persen']}%"] for r in d["rows"]]
+    pdf = build_pdf_table(
+        f"Rekap Absensi Guru — {from_} s.d. {to}",
+        ["Guru", "Total Sesi", "Sudah Absen", "Belum", "% Hadir"],
+        rows or [["-", "-", "-", "-", "-"]],
+    )
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=\"rekap-absensi-guru-{from_}_{to}.pdf\""})
+
+@api.get("/export/rekap-absensi-santri.pdf")
+async def export_rekap_absensi_santri(
+    from_: str = Query(..., alias="from"),
+    to: str = Query(...),
+    kelas_id: str = Query(...),
+    user: dict = Depends(get_current_user),
+):
+    d = await rekap_absensi_santri(from_, to, kelas_id, user)
+    kelas = await db.kelas.find_one({"id": kelas_id})
+    rows = [[r["nama"], r["nis"], str(r["Hadir"]), str(r["Izin"]),
+             str(r["Sakit"]), str(r["Alpa"]), str(r["Terlambat"]),
+             f"{r['persen_hadir']}%"] for r in d["rows"]]
+    pdf = build_pdf_table(
+        f"Rekap Absensi Santri — {kelas.get('nama','-') if kelas else '-'} · {from_} s.d. {to}",
+        ["Nama", "NIS", "Hadir", "Izin", "Sakit", "Alpa", "Telat", "% Hadir"],
+        rows or [["-"] * 8],
+    )
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f"inline; filename=\"rekap-absensi-santri-{from_}_{to}.pdf\""})
+
 # ========== STARTUP: seed admin & indexes ==========
 @app.on_event("startup")
 async def on_startup():

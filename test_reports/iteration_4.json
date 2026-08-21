@@ -1,0 +1,51 @@
+{
+  "summary": "Tested new Rekap Periode feature (backend + frontend). Backend: 13/13 pytest cases pass covering rekap-absensi-guru, rekap-absensi-santri, both PDF exports, param validation, role scoping (guru sees only self, admin can filter by guru_id), and non-zero computation verification with a seeded jadwal on today's weekday (total_sesi>=1, belum_absen formula validated). Frontend: 4 tabs render, preset chips (minggu-ini/bulan-ini/7-hari/30-hari/custom) update from/to correctly (7-hari=today-6, bulan-ini=day01, 30-hari=today-29), manual date change works, Rekap Guru shows 4 summary cards + table with progress bars + admin guru filter + Export PDF (blob download verified, filename rekap-absensi-guru-<from>_<to>.pdf), Rekap Santri defaults to bulan-ini, kelas dropdown populates, 5 summary cards (Hadir/Izin/Sakit/Alpa/Terlambat), Export PDF works. Regression: original Absensi Guru + Absensi Santri tabs still functional.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verified_scenarios": [
+    "GET /api/rekap-absensi-guru with from/to for admin returns rows for all guru with correct schema and persen formula",
+    "GET /api/rekap-absensi-guru?guru_id=X filters correctly for admin",
+    "GET /api/rekap-absensi-guru as guru returns only self even if guru_id param provided",
+    "GET /api/rekap-absensi-guru missing 'from' -> 422",
+    "GET /api/rekap-absensi-guru unauth -> 401/403",
+    "GET /api/rekap-absensi-santri missing kelas_id -> 422",
+    "GET /api/rekap-absensi-santri returns per-santri counts + total_sesi + persen_hadir",
+    "GET /api/export/rekap-absensi-guru.pdf returns application/pdf starting with %PDF (with and without guru_id)",
+    "GET /api/export/rekap-absensi-santri.pdf returns application/pdf starting with %PDF",
+    "Computation test: created jadwal on today's weekday for TEST guru, 7-day range gave total_sesi>=1, belum_absen = total_sesi - sudah_absen",
+    "Frontend 4 tabs render with correct data-testids (tab-absensi-guru/santri/rekap-guru/rekap-santri)",
+    "PeriodPicker preset chips (preset-minggu-ini/bulan-ini/7-hari/30-hari/custom) update rekap-from/rekap-to correctly",
+    "Rekap Guru: 4 summary cards (Periode, Total Sesi, Sudah Absen, % Kehadiran) render; table shows Guru/Total Sesi/Sudah Absen/Belum/% Hadir with progress bar",
+    "Rekap Guru admin sees rekap-guru-filter (GuruCombobox); Export PDF triggers blob download",
+    "Rekap Santri default preset is bulan-ini (from=first of month); rekap-santri-kelas dropdown populates; Export PDF triggers download",
+    "Regression: Absensi Guru + Absensi Santri original tabs still functional"
+  ],
+  "critical_code_review_comments": [
+    "PeriodPicker chip highlight: the 'active' chip visual state comes from preset prop, but data-testid=preset-custom is only visually highlighted when preset==='custom'. Manual date change sets preset:'custom' via onChange — this works correctly and was observed live.",
+    "server.py rekap_absensi_guru returns total_sesi based on iterating each date; holidays skipped via db.kalender {jenis:'libur'}. Note: holidays lookup uses tanggal string equality — assumes ISO YYYY-MM-DD in DB, matches the KalenderIn model. OK.",
+    "server.py export_rekap_absensi_santri calls db.kelas.find_one({'id': kelas_id}) which correctly returns the kelas doc (id field, not _id). Uses .get('nama','-') for safety. OK.",
+    "Absensi.jsx RekapSantriTab load() short-circuits if !kelasId, and exportPdf also guards. Good.",
+    "MINOR: /rekap-absensi-guru rebuilds jadwal + holidays list per request. Fine at expected scale but O(gurus*days*jadwal) — could be optimized with pre-indexed dict by (guru_id,hari) if scale grows. Not blocking.",
+    "MINOR (from existing code, not new): pytest.ini in /app/backend uses -n loadscope which required -o addopts= to run subset. Not a new-feature issue."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_rekap_periode.py",
+    "/app/test_reports/pytest/rekap_periode.xml",
+    "/app/test_reports/rekap_ok.png",
+    "/app/test_reports/rekap_santri.png"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_rekap_periode.py (new)"
+  ],
+  "action_items": [],
+  "success_rate": { "backend": "100% (13/13)", "frontend": "100% (all verified scenarios pass)" },
+  "test_credentials": "Admin salamalfi612@gmail.com/admin123. Test guru created dynamically via /api/users (email pattern testrekap_<hex>@example.com, password guru12345).",
+  "seed_data_creation": "Created via backend test setup (persisted in preview DB): TEST_TA_2099 (tahun_ajaran 2099-01-01..2099-06-30, Ganjil), TEST_Kelas (tingkat 1, linked to TEST_TA_2099), TEST_Mapel (kode TST), one TEST Rekap Guru user per test module. Consider cleanup if these persist.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend tests are self-seeding for missing kelas/mapel/tahun_ajaran — safe to rerun with `pytest backend/tests/test_rekap_periode.py -o addopts=`. Note the -o addopts= override is needed because /app/backend/pytest.ini configures pytest-xdist with --dist loadscope which is incompatible with single-file selection. Preview DB now contains TEST_ prefixed seed data that persists across runs — the tests handle this idempotently."
+}

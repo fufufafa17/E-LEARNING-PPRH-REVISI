@@ -11,26 +11,31 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 export default function Absensi() {
   const { user } = useAuth();
   const [tab, setTab] = useState("guru");
+  const TABS = [
+    { key: "guru", label: "Absensi Guru" },
+    { key: "santri", label: "Absensi Santri" },
+    { key: "rekap-guru", label: "Rekap Guru" },
+    { key: "rekap-santri", label: "Rekap Santri" },
+  ];
   return (
     <div>
-      <Section title="Absensi" subtitle="Riwayat absensi guru & santri">
+      <Section title="Absensi" subtitle="Riwayat & rekap absensi guru & santri">
         <div className="card-flat p-2 mb-6 inline-flex flex-wrap gap-1">
-          <button
-            onClick={() => setTab("guru")}
-            data-testid="tab-absensi-guru"
-            className={`px-4 h-11 rounded-lg text-sm font-semibold ${tab === "guru" ? "bg-[#2B5238] text-white" : "hover:bg-[#f0ede4]"}`}
-          >
-            Absensi Guru
-          </button>
-          <button
-            onClick={() => setTab("santri")}
-            data-testid="tab-absensi-santri"
-            className={`px-4 h-11 rounded-lg text-sm font-semibold ${tab === "santri" ? "bg-[#2B5238] text-white" : "hover:bg-[#f0ede4]"}`}
-          >
-            Absensi Santri
-          </button>
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              data-testid={`tab-absensi-${t.key}`}
+              className={`px-4 h-11 rounded-lg text-sm font-semibold ${tab === t.key ? "bg-[#2B5238] text-white" : "hover:bg-[#f0ede4]"}`}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
-        {tab === "guru" ? <AbsensiGuruTab user={user} /> : <AbsensiSantriTab user={user} />}
+        {tab === "guru" && <AbsensiGuruTab user={user} />}
+        {tab === "santri" && <AbsensiSantriTab user={user} />}
+        {tab === "rekap-guru" && <RekapGuruTab user={user} />}
+        {tab === "rekap-santri" && <RekapSantriTab user={user} />}
       </Section>
     </div>
   );
@@ -351,6 +356,280 @@ function AbsensiSantriTab({ user }) {
                 </tr>
               );
             })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+
+// ============ Rekap Periode ============
+function toISO(d) { return d.toISOString().slice(0, 10); }
+
+function presetRange(key) {
+  const today = new Date();
+  const y = today.getFullYear(), m = today.getMonth(), d = today.getDate();
+  if (key === "minggu-ini") {
+    const day = today.getDay(); // 0=Sunday
+    const monOffset = day === 0 ? -6 : 1 - day;
+    const start = new Date(y, m, d + monOffset);
+    return { from: toISO(start), to: toISO(today) };
+  }
+  if (key === "bulan-ini") {
+    return { from: toISO(new Date(y, m, 1)), to: toISO(today) };
+  }
+  if (key === "7-hari") {
+    return { from: toISO(new Date(y, m, d - 6)), to: toISO(today) };
+  }
+  if (key === "30-hari") {
+    return { from: toISO(new Date(y, m, d - 29)), to: toISO(today) };
+  }
+  return null;
+}
+
+function PeriodPicker({ from, to, preset, onChange }) {
+  const setPreset = (key) => {
+    if (key === "custom") { onChange({ from, to, preset: "custom" }); return; }
+    const r = presetRange(key);
+    if (r) onChange({ ...r, preset: key });
+  };
+  const PRESETS = [
+    { k: "minggu-ini", l: "Minggu Ini" },
+    { k: "bulan-ini", l: "Bulan Ini" },
+    { k: "7-hari", l: "7 Hari" },
+    { k: "30-hari", l: "30 Hari" },
+    { k: "custom", l: "Custom" },
+  ];
+  return (
+    <div className="card-flat p-4 mb-4">
+      <div className="flex flex-wrap gap-2 mb-3">
+        {PRESETS.map(p => (
+          <button
+            key={p.k}
+            onClick={() => setPreset(p.k)}
+            data-testid={`preset-${p.k}`}
+            className={`px-4 h-10 rounded-full text-sm font-semibold border ${preset === p.k ? "bg-[#2B5238] text-white border-transparent" : "border-[#e2dccf] hover:bg-[#f0ede4]"}`}
+          >
+            {p.l}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-3 items-end">
+        <TextInput label="Dari" type="date" value={from} onChange={(e) => onChange({ from: e.target.value, to, preset: "custom" })} testId="rekap-from" />
+        <TextInput label="Sampai" type="date" value={to} onChange={(e) => onChange({ from, to: e.target.value, preset: "custom" })} testId="rekap-to" />
+      </div>
+    </div>
+  );
+}
+
+function RekapGuruTab({ user }) {
+  const init = presetRange("minggu-ini");
+  const [range, setRange] = useState({ ...init, preset: "minggu-ini" });
+  const [rows, setRows] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [guruFilter, setGuruFilter] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (user.role === "admin") api.get("/users").then(r => setUsers(r.data.filter(u => u.role === "guru"))).catch(() => {});
+  }, [user]);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const q = new URLSearchParams({ from: range.from, to: range.to });
+      if (user.role === "admin" && guruFilter) q.set("guru_id", guruFilter);
+      const r = await api.get(`/rekap-absensi-guru?${q.toString()}`);
+      setRows(r.data.rows);
+    } catch (e) { toast.error(fmtError(e)); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [range.from, range.to, guruFilter]);
+
+  const exportPdf = async () => {
+    const q = new URLSearchParams({ from: range.from, to: range.to });
+    if (user.role === "admin" && guruFilter) q.set("guru_id", guruFilter);
+    try {
+      const r = await api.get(`/export/rekap-absensi-guru.pdf?${q.toString()}`, { responseType: "blob" });
+      const url = URL.createObjectURL(r.data);
+      const a = document.createElement("a"); a.href = url; a.download = `rekap-absensi-guru-${range.from}_${range.to}.pdf`; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { toast.error(fmtError(e)); }
+  };
+
+  const totalSesi = rows.reduce((a, r) => a + r.total_sesi, 0);
+  const totalSudah = rows.reduce((a, r) => a + r.sudah_absen, 0);
+  const totalPersen = totalSesi ? Math.round((totalSudah / totalSesi) * 100) : 0;
+
+  return (
+    <div>
+      <PeriodPicker from={range.from} to={range.to} preset={range.preset} onChange={setRange} />
+
+      {user.role === "admin" && (
+        <div className="mb-4">
+          <GuruCombobox users={users} value={guruFilter} onChange={setGuruFilter} testId="rekap-guru-filter" />
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+        <div className="card-flat p-4"><div className="text-[10px] uppercase tracking-wider text-[#5c5a52]">Periode</div><div className="font-display text-lg mt-1">{range.from} — {range.to}</div></div>
+        <div className="card-flat p-4"><div className="text-[10px] uppercase tracking-wider text-[#5c5a52]">Total Sesi</div><div className="font-display text-3xl mt-1">{totalSesi}</div></div>
+        <div className="card-flat p-4"><div className="text-[10px] uppercase tracking-wider text-[#5c5a52]">Sudah Absen</div><div className="font-display text-3xl mt-1">{totalSudah}</div></div>
+        <div className="card-flat p-4"><div className="text-[10px] uppercase tracking-wider text-[#5c5a52]">% Kehadiran</div><div className="font-display text-3xl mt-1 text-[#2B5238]">{totalPersen}%</div></div>
+      </div>
+
+      <div className="flex justify-end mb-3">
+        <Btn variant="outline" onClick={exportPdf} data-testid="rekap-guru-export">Export PDF</Btn>
+      </div>
+
+      <div className="card-flat overflow-x-auto">
+        <table className="w-full text-sm min-w-[720px]">
+          <thead className="bg-[#f0ede4] text-left">
+            <tr>
+              <th className="p-4 text-xs uppercase font-semibold">Guru</th>
+              <th className="p-4 text-xs uppercase font-semibold">Total Sesi</th>
+              <th className="p-4 text-xs uppercase font-semibold">Sudah Absen</th>
+              <th className="p-4 text-xs uppercase font-semibold">Belum</th>
+              <th className="p-4 text-xs uppercase font-semibold">% Hadir</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && <tr><td colSpan={5} className="p-8 text-center text-[#5c5a52]">Memuat…</td></tr>}
+            {!loading && rows.map((r, i) => (
+              <tr key={r.guru_id} className={i % 2 ? "bg-[#f5f3ec]" : "bg-white"}>
+                <td className="p-4 font-medium">{r.guru_nama}</td>
+                <td className="p-4">{r.total_sesi}</td>
+                <td className="p-4">{r.sudah_absen}</td>
+                <td className="p-4 text-[#872727]">{r.belum_absen}</td>
+                <td className="p-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 h-2 rounded-full bg-[#e2dccf] overflow-hidden">
+                      <div className="h-full bg-[#2B5238]" style={{ width: `${r.persen}%` }} />
+                    </div>
+                    <span className="text-xs font-semibold">{r.persen}%</span>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {!loading && rows.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-[#5c5a52]">Tidak ada data</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function RekapSantriTab({ user }) {
+  const init = presetRange("bulan-ini");
+  const [range, setRange] = useState({ ...init, preset: "bulan-ini" });
+  const [kelas, setKelas] = useState([]);
+  const [kelasId, setKelasId] = useState("");
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const [k, j] = await Promise.all([api.get("/kelas"), api.get("/jadwal")]);
+      let allowed = k.data;
+      if (user.role === "guru") {
+        const ids = new Set(j.data.filter(x => x.guru_id === user.id).map(x => x.kelas_id));
+        if (user.is_wali_kelas && user.wali_kelas_id) ids.add(user.wali_kelas_id);
+        allowed = k.data.filter(x => ids.has(x.id));
+      }
+      setKelas(allowed);
+      if (allowed[0]) setKelasId(allowed[0].id);
+    })();
+  }, [user]);
+
+  const load = async () => {
+    if (!kelasId) return;
+    setLoading(true);
+    try {
+      const q = new URLSearchParams({ from: range.from, to: range.to, kelas_id: kelasId });
+      const r = await api.get(`/rekap-absensi-santri?${q.toString()}`);
+      setRows(r.data.rows);
+    } catch (e) { toast.error(fmtError(e)); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [range.from, range.to, kelasId]);
+
+  const exportPdf = async () => {
+    if (!kelasId) return;
+    const q = new URLSearchParams({ from: range.from, to: range.to, kelas_id: kelasId });
+    try {
+      const r = await api.get(`/export/rekap-absensi-santri.pdf?${q.toString()}`, { responseType: "blob" });
+      const url = URL.createObjectURL(r.data);
+      const a = document.createElement("a"); a.href = url; a.download = `rekap-absensi-santri-${range.from}_${range.to}.pdf`; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { toast.error(fmtError(e)); }
+  };
+
+  const totals = rows.reduce((acc, r) => {
+    ["Hadir","Izin","Sakit","Alpa","Terlambat"].forEach(s => acc[s] += r[s]);
+    return acc;
+  }, { Hadir: 0, Izin: 0, Sakit: 0, Alpa: 0, Terlambat: 0 });
+
+  return (
+    <div>
+      <PeriodPicker from={range.from} to={range.to} preset={range.preset} onChange={setRange} />
+
+      <div className="mb-4">
+        <Select label="Kelas" value={kelasId} onChange={(e) => setKelasId(e.target.value)} testId="rekap-santri-kelas">
+          {kelas.length === 0 && <option value="">— Tidak ada kelas —</option>}
+          {kelas.map(k => <option key={k.id} value={k.id}>{k.nama}</option>)}
+        </Select>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-4">
+        {["Hadir","Izin","Sakit","Alpa","Terlambat"].map(st => (
+          <div key={st} className="card-flat p-4">
+            <div className="text-[10px] uppercase tracking-wider text-[#5c5a52]">{st}</div>
+            <div className="font-display text-3xl mt-1">{totals[st]}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex justify-end mb-3">
+        <Btn variant="outline" onClick={exportPdf} data-testid="rekap-santri-export">Export PDF</Btn>
+      </div>
+
+      <div className="card-flat overflow-x-auto">
+        <table className="w-full text-sm min-w-[820px]">
+          <thead className="bg-[#f0ede4] text-left">
+            <tr>
+              <th className="p-4 text-xs uppercase font-semibold">Santri</th>
+              <th className="p-4 text-xs uppercase font-semibold">NIS</th>
+              <th className="p-4 text-xs uppercase font-semibold">Hadir</th>
+              <th className="p-4 text-xs uppercase font-semibold">Izin</th>
+              <th className="p-4 text-xs uppercase font-semibold">Sakit</th>
+              <th className="p-4 text-xs uppercase font-semibold">Alpa</th>
+              <th className="p-4 text-xs uppercase font-semibold">Telat</th>
+              <th className="p-4 text-xs uppercase font-semibold">% Hadir</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && <tr><td colSpan={8} className="p-8 text-center text-[#5c5a52]">Memuat…</td></tr>}
+            {!loading && rows.map((r, i) => (
+              <tr key={r.santri_id} className={i % 2 ? "bg-[#f5f3ec]" : "bg-white"}>
+                <td className="p-4 font-medium">{r.nama}</td>
+                <td className="p-4">{r.nis}</td>
+                <td className="p-4">{r.Hadir}</td>
+                <td className="p-4">{r.Izin}</td>
+                <td className="p-4">{r.Sakit}</td>
+                <td className="p-4 text-[#872727]">{r.Alpa}</td>
+                <td className="p-4">{r.Terlambat}</td>
+                <td className="p-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-20 h-2 rounded-full bg-[#e2dccf] overflow-hidden">
+                      <div className="h-full bg-[#2B5238]" style={{ width: `${r.persen_hadir}%` }} />
+                    </div>
+                    <span className="text-xs font-semibold">{r.persen_hadir}%</span>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {!loading && rows.length === 0 && <tr><td colSpan={8} className="p-8 text-center text-[#5c5a52]">Tidak ada data</td></tr>}
           </tbody>
         </table>
       </div>
