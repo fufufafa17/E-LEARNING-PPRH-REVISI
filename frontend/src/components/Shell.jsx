@@ -17,6 +17,8 @@ import {
   BookOpenText,
   List,
   X,
+  ClipboardText as ClipList,
+  CheckSquare,
 } from "@phosphor-icons/react";
 
 const NAV = [
@@ -25,6 +27,7 @@ const NAV = [
   { to: "/master-data", label: "Data Master", icon: Database, roles: ["admin"] },
   { to: "/jadwal", label: "Jadwal", icon: Calendar, roles: ["admin", "guru"] },
   { to: "/kbm", label: "KBM Harian", icon: ChalkboardTeacher, roles: ["guru", "admin"] },
+  { to: "/absensi", label: "Absensi", icon: CheckSquare, roles: ["admin", "guru"] },
   { to: "/ujian", label: "Soal Ujian", icon: FileText, roles: ["guru", "admin"] },
   { to: "/rekap-soal", label: "Rekap Soal", icon: ClipboardText, roles: ["admin"] },
   { to: "/kelas", label: "Kelas Saya", icon: BookOpenText, roles: ["guru"] },

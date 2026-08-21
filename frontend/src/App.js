@@ -14,6 +14,7 @@ import RekapSoal from "@/pages/RekapSoal";
 import Izin from "@/pages/Izin";
 import AuditLog from "@/pages/AuditLog";
 import KelasView from "@/pages/KelasView";
+import Absensi from "@/pages/Absensi";
 
 function Guard({ children, roles }) {
   const { user } = useAuth();
@@ -63,6 +64,7 @@ export default function App() {
               }
             />
             <Route path="jadwal" element={<Jadwal />} />
+            <Route path="absensi" element={<Absensi />} />
             <Route path="kbm" element={<KBM />} />
             <Route path="ujian" element={<Ujian />} />
             <Route
