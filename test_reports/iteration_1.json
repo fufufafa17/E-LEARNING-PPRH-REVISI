@@ -1,0 +1,43 @@
+{
+  "summary": "First end-to-end backend test pass. Created /app/backend/tests/backend_test.py covering all 25 requested backend flows (30 pytest tests). All 30 tests PASSED on external ingress URL (https://ujian-tmidash.preview.emergentagent.com/api). Verified: JWT auth, single-session invalidation, RBAC on /api/users, master data CRUD (tahun_ajaran/kelas/mapel/santri/kalender/jadwal), absensi guru selfie upload + absensi record, absensi santri with 5 statuses + shortcut audit + holiday 400 rejection, materi/tugas upload + nilai upsert, ujian DOCX 400/PDF accept/overwrite same id + status reset, admin review + notifications to guru, download by admin & owning guru, ujian nilai kind=uts, rekap-soal admin-only with approved/belum status, reminder notifications, izin submit + review + pengganti notif, notifications read + read-all, admin-only audit log with side-effect actions present (ujian.upload, absensi.shortcut_semua_hadir, user.create), dashboard stats keys per role, PDF export content-type application/pdf and %PDF magic bytes for rekap-soal/rekap-absensi/rekap-nilai, /api/files auth required + returns proper content-type, logout invalidates token. Verified no MongoDB _id leakage in login response, users list, and CRUD responses.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/ujian/{id}/review", "issue": "Spec says reject requires note, but code does not enforce note when action=reject. Not blocking; consider validating in ReviewIn or endpoint."},
+      {"endpoint": "startup seed_admin", "issue": "Only inserts admin when missing; does NOT update password if ADMIN_PASSWORD changed in .env (playbook expects update-on-change). Add an upsert-style password refresh."},
+      {"endpoint": "POST /api/users (email validation)", "issue": "Pydantic EmailStr rejects reserved TLDs like .local / .test. Frontend forms should surface a helpful message. Not a bug, but documenting behaviour for test agents."},
+      {"endpoint": "GET /api/rekap-soal", "issue": "Uses `async for` inside dict comprehensions (lines 616-618) — valid but subtle. Works fine; noted for review."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Enforce non-empty note when reviewing ujian with action=reject as per spec.",
+    "(Optional) On startup, if admin user already exists but ADMIN_PASSWORD env differs, update password hash so credentials in .env are always source of truth."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 863 lines — approaching the 700-line soft-limit; consider splitting into routers/ (auth, users, master, ujian, izin, exports).",
+    "verify_password swallows all exceptions and returns False — good, but should log the exception type for debugging brute-force / malformed hashes.",
+    "No rate limiting / brute-force lockout on /api/auth/login (playbook expects lockout after 5 failed attempts).",
+    "CORS_ORIGINS defaults to '*' with allow_credentials=True — invalid combination for browsers; specify explicit origin(s) when credentials are used.",
+    "Ujian review does not enforce reject-requires-note as per spec.",
+    "seed_admin does not update password when ADMIN_PASSWORD changes.",
+    "download_ujian audit-logs only when admin downloads; consider logging guru self-downloads too.",
+    "No pagination on list endpoints (fixed to_list(500/2000)); fine for MVP but should be paginated later.",
+    "Content-Disposition uses inline; okay, but PDF downloads may want attachment for save-as UX."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (new)",
+    "/app/backend/tests/__init__.py (new, empty)"
+  ],
+  "success_rate": {"backend": "100% (30/30)", "frontend": "not tested"},
+  "test_credentials": "Admin: salamalfi612@gmail.com / admin123. Test guru users are created dynamically per-run with @example.com emails and prefixed 'test_guru_'.",
+  "seed_data_creation": "Each run creates its own TA/Kelas/Mapel/Santri/Jadwal/Guru users and cleans them up in test_cleanup. Some downstream docs (ujian, materi, tugas, nilai, notifications, izin, absensi) referencing these ids remain in DB after cleanup — acceptable for MVP.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend suite lives at /app/backend/tests/backend_test.py. Run with `python -m pytest backend/tests/backend_test.py -v -n 0 --junitxml=/app/test_reports/pytest/pytest_results.xml` (use -n 0 to disable xdist parallelism because tests share module-level STATE dict). Do NOT use *.local or *.test email domains — Pydantic EmailStr rejects them. Admin default credentials are seeded on backend startup only if admin row missing.",
+  "rca of the issue": "Initial run failed because test emails used @test.local TLD which Pydantic EmailStr rejects as 'special-use/reserved'. Also default pytest config uses -n 2 xdist parallelism which breaks module-level STATE sharing; run with -n 0 for this stateful suite. Fixed by switching test emails to @example.com and running with -n 0. Both are testing environment concerns, not product bugs."
+}
