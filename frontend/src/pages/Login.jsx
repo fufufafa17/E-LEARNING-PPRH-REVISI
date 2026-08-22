@@ -47,7 +47,7 @@ export default function Login() {
           <div className="max-w-lg">
             <div className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#6b6a63] mb-8">
               <span className="h-1.5 w-1.5 rounded-full bg-[#2B5238]" />
-              Pondok Pesantren TMI Riyadhul Huda
+              TMI Riyadhul Huda
             </div>
             <h1 className="font-display text-5xl xl:text-6xl mb-6">
               Administrasi pesantren, dalam satu tempat.

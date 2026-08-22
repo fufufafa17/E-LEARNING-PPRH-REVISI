@@ -483,12 +483,16 @@ async def input_nilai_tugas(tid: str, body: List[NilaiIn], user: dict = Depends(
     tugas = await db.tugas.find_one({"id": tid})
     if not tugas:
         raise HTTPException(404, "Tugas tidak ditemukan")
+    jd = await db.jadwal.find_one({"id": tugas.get("jadwal_id")})
+    kelas_id_ = jd["kelas_id"] if jd else None
+    mapel_id_ = jd["mapel_id"] if jd else None
     for n in body:
         await db.nilai.update_one(
             {"kind": "tugas", "ref_id": tid, "santri_id": n.santri_id},
             {"$set": {"kind": "tugas", "ref_id": tid, "santri_id": n.santri_id,
                       "nilai": n.nilai, "catatan": n.catatan, "guru_id": user["id"],
-                      "updated_at": now_iso(), "jadwal_id": tugas.get("jadwal_id")}},
+                      "updated_at": now_iso(), "jadwal_id": tugas.get("jadwal_id"),
+                      "kelas_id": kelas_id_, "mapel_id": mapel_id_}},
             upsert=True,
         )
     await audit(user, "nilai.tugas", tid, {"count": len(body)})
@@ -962,6 +966,76 @@ async def export_rekap_absensi_santri(
     )
     return Response(content=pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f"inline; filename=\"rekap-absensi-santri-{from_}_{to}.pdf\""})
+
+# ========== REKAP NILAI ==========
+@api.get("/rekap-nilai")
+async def rekap_nilai(
+    kelas_id: Optional[str] = None,
+    mapel_id: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+):
+    jadwal_map = {j["id"]: j for j in await db.jadwal.find({}, {"_id": 0}).to_list(2000)}
+    my_kelas: set = set()
+    my_mapel: set = set()
+    wk_kelas = user.get("wali_kelas_id") if user.get("is_wali_kelas") else None
+    if user["role"] == "guru":
+        for j in jadwal_map.values():
+            if j["guru_id"] == user["id"]:
+                my_kelas.add(j["kelas_id"])
+                my_mapel.add(j["mapel_id"])
+        if wk_kelas:
+            my_kelas.add(wk_kelas)
+        if kelas_id and kelas_id not in my_kelas:
+            raise HTTPException(403, "Akses kelas ditolak")
+        is_own_wk = (kelas_id and kelas_id == wk_kelas)
+        if mapel_id and mapel_id not in my_mapel and not is_own_wk:
+            raise HTTPException(403, "Akses mapel ditolak")
+    nilais = await db.nilai.find({}, {"_id": 0}).to_list(20000)
+    for n in nilais:
+        if (not n.get("kelas_id") or not n.get("mapel_id")) and n.get("jadwal_id"):
+            j = jadwal_map.get(n["jadwal_id"])
+            if j:
+                n["kelas_id"] = j["kelas_id"]
+                n["mapel_id"] = j["mapel_id"]
+    if kelas_id:
+        nilais = [n for n in nilais if n.get("kelas_id") == kelas_id]
+    if mapel_id:
+        nilais = [n for n in nilais if n.get("mapel_id") == mapel_id]
+    if user["role"] == "guru":
+        def allowed(n):
+            k = n.get("kelas_id"); m = n.get("mapel_id")
+            if not k or k not in my_kelas:
+                return False
+            if wk_kelas and k == wk_kelas:
+                return True
+            return m in my_mapel
+        nilais = [n for n in nilais if allowed(n)]
+    santris = await db.santri.find({}, {"_id": 0}).to_list(2000)
+    santri_map = {s["id"]: s for s in santris}
+    mapels = await db.mapel.find({}, {"_id": 0}).to_list(500)
+    mapel_map_ = {m["id"]: m for m in mapels}
+    kelases = await db.kelas.find({}, {"_id": 0}).to_list(500)
+    kelas_map_ = {k["id"]: k for k in kelases}
+    rows = []
+    for n in nilais:
+        s = santri_map.get(n["santri_id"])
+        if not s:
+            continue
+        rows.append({
+            "santri_id": s["id"],
+            "santri_nama": s["nama"],
+            "santri_nis": s["nis"],
+            "kelas_id": n.get("kelas_id"),
+            "kelas_nama": kelas_map_.get(n.get("kelas_id"), {}).get("nama", "-"),
+            "mapel_id": n.get("mapel_id"),
+            "mapel_nama": mapel_map_.get(n.get("mapel_id"), {}).get("nama", "-"),
+            "kind": n["kind"],
+            "nilai": n["nilai"],
+            "catatan": n.get("catatan"),
+            "updated_at": n.get("updated_at"),
+        })
+    rows.sort(key=lambda r: (r["santri_nama"].lower(), r["mapel_nama"].lower(), r["kind"]))
+    return {"rows": rows, "count": len(rows)}
 
 # ========== MONITORING KBM (Admin only) ==========
 LATE_THRESHOLD_MIN = int(os.environ.get("LATE_THRESHOLD_MINUTES", "10"))

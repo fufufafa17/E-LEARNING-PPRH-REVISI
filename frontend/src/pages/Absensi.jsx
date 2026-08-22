@@ -14,7 +14,7 @@ export default function Absensi() {
   const canSeeRekapGuru = user?.role === "admin";
   const canSeeRekapSantri = user?.role === "admin" || (user?.role === "guru" && user?.is_wali_kelas);
   const ALL_TABS = [
-    { key: "guru", label: "Absensi Guru", allowed: true },
+    { key: "guru", label: user?.role === "guru" ? "Absensi Saya" : "Absensi Guru", allowed: true },
     { key: "santri", label: "Absensi Santri", allowed: true },
     { key: "rekap-guru", label: "Rekap Guru", allowed: canSeeRekapGuru },
     { key: "rekap-santri", label: "Rekap Santri", allowed: canSeeRekapSantri },
@@ -249,6 +249,7 @@ function AbsensiGuruTab({ user }) {
 function AbsensiSantriTab({ user }) {
   const [kelas, setKelas] = useState([]);
   const [kelasId, setKelasId] = useState("");
+  const [mapelId, setMapelId] = useState("");
   const [tanggal, setTanggal] = useState(todayISO());
   const [rows, setRows] = useState([]);
   const [santri, setSantri] = useState([]);
@@ -300,6 +301,24 @@ function AbsensiSantriTab({ user }) {
   });
 
   const counts = { Hadir: 0, Izin: 0, Sakit: 0, Alpa: 0, Terlambat: 0 };
+  const scopedRows = rows.filter(sess => {
+    if (user.role !== "admin") {
+      const isMyWK = user.is_wali_kelas && user.wali_kelas_id === kelasId;
+      if (!isMyWK && sess.guru_id !== user.id) return false;
+    }
+    if (mapelId) {
+      const j = jadwal.find(x => x.id === sess.jadwal_id);
+      if (!j || j.mapel_id !== mapelId) return false;
+    }
+    return true;
+  });
+  const perSantri = {};
+  scopedRows.forEach(sess => {
+    sess.items?.forEach(it => {
+      if (!perSantri[it.santri_id]) perSantri[it.santri_id] = [];
+      perSantri[it.santri_id].push({ status: it.status, sesi: sess.id, jadwal_id: sess.jadwal_id, guru_id: sess.guru_id, at: sess.created_at });
+    });
+  });
   santriKelas.forEach(s => {
     const last = perSantri[s.id]?.[perSantri[s.id].length - 1];
     if (last && counts[last.status] != null) counts[last.status]++;
@@ -316,6 +335,18 @@ function AbsensiSantriTab({ user }) {
         <Select label="Kelas" value={kelasId} onChange={(e) => setKelasId(e.target.value)} testId="absensi-santri-kelas">
           {kelas.length === 0 && <option value="">— Tidak ada kelas —</option>}
           {kelas.map(k => <option key={k.id} value={k.id}>{k.nama}</option>)}
+        </Select>
+        <Select label="Mapel" value={mapelId} onChange={(e) => setMapelId(e.target.value)} testId="absensi-santri-mapel">
+          <option value="">Semua Mapel</option>
+          {(() => {
+            const isMyWK = user.is_wali_kelas && user.wali_kelas_id === kelasId;
+            const jd = jadwal.filter(j => j.kelas_id === kelasId && (user.role === "admin" || isMyWK || j.guru_id === user.id));
+            const ids = [...new Set(jd.map(j => j.mapel_id))];
+            return ids.map(mid => {
+              const m = mapel.find(x => x.id === mid);
+              return m ? <option key={m.id} value={m.id}>{m.nama}</option> : null;
+            });
+          })()}
         </Select>
         <TextInput label="Tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} testId="absensi-santri-tanggal" />
       </div>

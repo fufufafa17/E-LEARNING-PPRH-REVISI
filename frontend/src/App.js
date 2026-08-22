@@ -16,6 +16,8 @@ import AuditLog from "@/pages/AuditLog";
 import KelasView from "@/pages/KelasView";
 import Absensi from "@/pages/Absensi";
 import Monitoring from "@/pages/Monitoring";
+import RekapNilai from "@/pages/RekapNilai";
+import KalenderAkademik from "@/pages/KalenderAkademik";
 
 function Guard({ children, roles }) {
   const { user } = useAuth();
@@ -68,6 +70,8 @@ export default function App() {
             <Route path="absensi" element={<Absensi />} />
             <Route path="kbm" element={<Guard roles={["guru"]}><KBM /></Guard>} />
             <Route path="monitoring-kbm" element={<Guard roles={["admin"]}><Monitoring /></Guard>} />
+            <Route path="rekap-nilai" element={<RekapNilai />} />
+            <Route path="kalender-akademik" element={<Guard roles={["admin"]}><KalenderAkademik /></Guard>} />
             <Route path="ujian" element={<Ujian />} />
             <Route
               path="rekap-soal"

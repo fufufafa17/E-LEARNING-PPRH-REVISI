@@ -20,6 +20,8 @@ import {
   ClipboardText as ClipList,
   CheckSquare,
   Eye,
+  ChartBar,
+  CalendarBlank,
 } from "@phosphor-icons/react";
 
 const NAV = [
@@ -30,8 +32,10 @@ const NAV = [
   { to: "/kbm", label: "KBM Harian", icon: ChalkboardTeacher, roles: ["guru"] },
   { to: "/monitoring-kbm", label: "Monitoring KBM", icon: Eye, roles: ["admin"] },
   { to: "/absensi", label: "Absensi", icon: CheckSquare, roles: ["admin", "guru"] },
+  { to: "/rekap-nilai", label: "Rekap Nilai", icon: ChartBar, roles: ["admin", "guru"] },
   { to: "/ujian", label: "Soal Ujian", icon: FileText, roles: ["guru", "admin"] },
   { to: "/rekap-soal", label: "Rekap Soal", icon: ClipboardText, roles: ["admin"] },
+  { to: "/kalender-akademik", label: "Kalender Akademik", icon: CalendarBlank, roles: ["admin"] },
   { to: "/kelas", label: "Wali Kelas", icon: BookOpenText, roles: ["guru"] },
   { to: "/izin", label: "Izin Guru", icon: Envelope, roles: ["admin", "guru"] },
   { to: "/audit-log", label: "Audit Log", icon: ShieldCheck, roles: ["admin"] },
