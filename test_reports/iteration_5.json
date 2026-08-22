@@ -1,0 +1,61 @@
+{
+  "summary": "Tested Monitoring KBM (new admin-only feature) + on_time/late computation + role-based routing. Backend 9/9 pytest cases PASS covering: /api/monitoring-kbm schema for admin default today, non-admin 403, unauth 401/403, past date -> missed, future date -> belum_mulai, holiday flag from kalender, on_time when absensi within 10-min threshold, late when > threshold (verified minutes_late accuracy), rekap-absensi-guru now returns on_time/late counts (1 on_time + 1 late as expected). Frontend verified: admin sidebar shows 'Monitoring KBM' and NOT 'KBM Harian'; Absensi Guru tab Status column shows correct 'Tepat Waktu' (green) and 'Terlambat 21m' (orange) pills; Rekap Guru tab has new 'Tepat Waktu' and 'Terlambat' columns with correct counts (TEST Monitor Guru shows 1/1). CRITICAL FRONTEND BUG: /app/frontend/src/App.js is missing the /monitoring-kbm route AND does not guard /kbm to guru-only. Result: (a) Admin clicking 'Monitoring KBM' nav item or direct URL falls through to catch-all wildcard and redirects to /dashboard - Monitoring page never renders. (b) Admin visiting /kbm still loads KBM Harian page instead of redirecting to /dashboard.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "App.js routing",
+        "issue": "Missing route <Route path='monitoring-kbm' element={<Guard roles={['admin']}><Monitoring/></Guard>} /> — falls through to `*` wildcard which redirects to `/` -> /dashboard. Monitoring page is completely unreachable via UI. Confirmed by direct nav-click and direct URL both landing on /dashboard.",
+        "selector": "/monitoring-kbm route",
+        "priority": "CRITICAL"
+      },
+      {
+        "component": "App.js routing",
+        "issue": "Route `<Route path='kbm' element={<KBM/>} />` is NOT wrapped with `<Guard roles={['guru']}>`. Admin visiting /kbm directly still sees the KBM Harian page (shows 'Tidak ada jadwal Sabtu untuk Anda' — meaningless for admin).",
+        "selector": "/kbm route Guard",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verified_scenarios": [
+    "GET /api/monitoring-kbm (admin, no query) returns today's WIB date, hari, libur flag, rows[], summary{on_time,late,belum_absen,missed,belum_mulai,total}, threshold_min, now",
+    "GET /api/monitoring-kbm as guru -> 403; unauth -> 401/403",
+    "GET /api/monitoring-kbm?tanggal=<past> with no absensi -> status='missed'",
+    "GET /api/monitoring-kbm?tanggal=<future> -> status='belum_mulai'",
+    "GET /api/monitoring-kbm?tanggal=<holiday> -> libur=true and libur_keterangan populated from kalender",
+    "on_time: jam_mulai==now -> status on_time, minutes_late<=10",
+    "late: jam_mulai=20min ago, absen now -> status='late', minutes_late in [15,30]",
+    "GET /api/rekap-absensi-guru now returns on_time (int) and late (int) per guru row; validated 1 on_time + 1 late from seeded fixtures",
+    "Frontend admin sidebar: nav-monitoring-kbm visible; nav-kbm NOT visible",
+    "Frontend Absensi > Absensi Guru tab shows Status column with Pill 'Tepat Waktu' / 'Terlambat Xm'",
+    "Frontend Absensi > Rekap Guru tab shows new headers ['Guru','Total Sesi','Sudah Absen','Tepat Waktu','Terlambat','Belum','% Hadir'] with correct counts"
+  ],
+  "critical_code_review_comments": [
+    "CRITICAL /app/frontend/src/App.js: monitoring-kbm route NOT registered. Add: <Route path=\"monitoring-kbm\" element={<Guard roles={[\"admin\"]}><Monitoring/></Guard>} /> and change existing kbm route to <Route path=\"kbm\" element={<Guard roles={[\"guru\"]}><KBM/></Guard>} />. Without these, the entire Monitoring KBM feature is unreachable in the UI.",
+    "server.py _compute_absen_status treats diff_min==threshold as on_time (`<= thr`) which matches spec 'threshold 10 min after jam_mulai' — verified.",
+    "server.py monitoring_kbm builds mapel_map/kelas_map by iterating async cursors with dict-comprehension — works but slightly unusual. OK for scale.",
+    "Monitoring.jsx SelfieOverlay: falls silently if /api/files returns 500 for a bad path — acceptable; won't cause backend errors unless triggered by user click."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_monitoring_kbm.py",
+    "/app/test_reports/pytest/monitoring_kbm.xml",
+    "/app/test_reports/rekap_guru_cols2.png",
+    "/app/test_reports/monitoring_direct.png",
+    "/app/test_reports/kbm_admin.png"
+  ],
+  "action_items": [
+    "URGENT: Edit /app/frontend/src/App.js — add <Route path=\"monitoring-kbm\" element={<Guard roles={[\"admin\"]}><Monitoring/></Guard>} /> inside the Shell parent route, and wrap the existing kbm route with <Guard roles={[\"guru\"]}>. Import already exists.",
+    "After fix, retest by visiting /monitoring-kbm as admin (should render page) and /kbm as admin (should redirect to /dashboard)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_monitoring_kbm.py (new)"
+  ],
+  "success_rate": { "backend": "100% (9/9)", "frontend": "70% — sidebar + columns + Status pills OK; but /monitoring-kbm route missing & /kbm not guarded => Monitoring UI unreachable" },
+  "test_credentials": "Admin salamalfi612@gmail.com/admin123. Test guru created dynamically (testmon_<hex>@example.com / guru12345).",
+  "seed_data_creation": "Backend tests seeded a TEST Monitor Guru user, TEST_TA_MON / TEST_Kelas_MON / TEST_Mapel_MON (idempotent — reuses if present), plus 4 jadwal rows (2 today for on_time/late assertion, 1 past for missed, 1 future for belum_mulai), and 2 absensi_guru docs for today. These persist in preview DB.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The backend monitoring endpoint is fully working. Only frontend App.js is missing the route registration and role guard. After main agent fixes App.js, re-verify: (a) admin visiting /monitoring-kbm renders page with monitoring-tanggal input, 5 summary cards, table with Jam|Guru|Mapel|Kelas|Status|Absen Pukul; (b) admin visiting /kbm redirects to /dashboard; (c) guru sidebar still shows KBM Harian and NOT Monitoring KBM. Run existing pytest with `pytest backend/tests/test_monitoring_kbm.py -o addopts=` to re-verify backend (should be 9/9)."
+}

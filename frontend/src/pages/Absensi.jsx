@@ -158,12 +158,22 @@ function AbsensiGuruTab({ user }) {
 
   const info = (jid) => {
     const j = jadwal.find(x => x.id === jid);
-    if (!j) return { mapel: "-", kelas: "-", jam: "-" };
+    if (!j) return { mapel: "-", kelas: "-", jam: "-", jam_mulai: null };
     return {
       mapel: mapel.find(m => m.id === j.mapel_id)?.nama || "-",
       kelas: kelas.find(k => k.id === j.kelas_id)?.nama || "-",
       jam: `${j.jam_mulai} – ${j.jam_selesai}`,
+      jam_mulai: j.jam_mulai,
     };
+  };
+
+  const computeStatus = (tgl, jam_mulai, created_at) => {
+    if (!jam_mulai || !tgl || !created_at) return null;
+    const sched = new Date(`${tgl}T${jam_mulai}:00+07:00`);
+    const actual = new Date(created_at);
+    const diff = Math.round((actual - sched) / 60000);
+    if (diff <= 10) return { variant: "hadir", label: "Tepat Waktu" };
+    return { variant: "terlambat", label: `Terlambat ${diff}m` };
   };
 
   return (
@@ -190,13 +200,15 @@ function AbsensiGuruTab({ user }) {
               <th className="p-4 text-xs uppercase font-semibold">Kelas</th>
               <th className="p-4 text-xs uppercase font-semibold">Jam Jadwal</th>
               <th className="p-4 text-xs uppercase font-semibold">Waktu Absen</th>
+              <th className="p-4 text-xs uppercase font-semibold">Status</th>
               <th className="p-4 text-xs uppercase font-semibold">Keterangan</th>
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={7} className="p-8 text-center text-[#5c5a52]">Memuat…</td></tr>}
+            {loading && <tr><td colSpan={8} className="p-8 text-center text-[#5c5a52]">Memuat…</td></tr>}
             {!loading && rows.map((r, i) => {
               const info_ = info(r.jadwal_id);
+              const st = computeStatus(r.tanggal, info_.jam_mulai, r.created_at);
               return (
                 <tr key={r.id} className={i % 2 ? "bg-[#f5f3ec]" : "bg-white"}>
                   <td className="p-4">
@@ -207,12 +219,13 @@ function AbsensiGuruTab({ user }) {
                   <td className="p-4">{info_.kelas}</td>
                   <td className="p-4 text-xs text-[#5c5a52]">{info_.jam}</td>
                   <td className="p-4 text-xs text-[#5c5a52] whitespace-nowrap">{new Date(r.created_at).toLocaleString("id-ID")}</td>
+                  <td className="p-4">{st ? <Pill variant={st.variant}>{st.label}</Pill> : <span className="text-xs text-[#5c5a52]">-</span>}</td>
                   <td className="p-4 text-xs">{r.keterangan || "-"}</td>
                 </tr>
               );
             })}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={7} className="p-8 text-center text-[#5c5a52]">Tidak ada absensi pada tanggal ini</td></tr>
+              <tr><td colSpan={8} className="p-8 text-center text-[#5c5a52]">Tidak ada absensi pada tanggal ini</td></tr>
             )}
           </tbody>
         </table>
@@ -484,23 +497,27 @@ function RekapGuruTab({ user }) {
       </div>
 
       <div className="card-flat overflow-x-auto">
-        <table className="w-full text-sm min-w-[720px]">
+        <table className="w-full text-sm min-w-[820px]">
           <thead className="bg-[#f0ede4] text-left">
             <tr>
               <th className="p-4 text-xs uppercase font-semibold">Guru</th>
               <th className="p-4 text-xs uppercase font-semibold">Total Sesi</th>
               <th className="p-4 text-xs uppercase font-semibold">Sudah Absen</th>
+              <th className="p-4 text-xs uppercase font-semibold">Tepat Waktu</th>
+              <th className="p-4 text-xs uppercase font-semibold">Terlambat</th>
               <th className="p-4 text-xs uppercase font-semibold">Belum</th>
               <th className="p-4 text-xs uppercase font-semibold">% Hadir</th>
             </tr>
           </thead>
           <tbody>
-            {loading && <tr><td colSpan={5} className="p-8 text-center text-[#5c5a52]">Memuat…</td></tr>}
+            {loading && <tr><td colSpan={7} className="p-8 text-center text-[#5c5a52]">Memuat…</td></tr>}
             {!loading && rows.map((r, i) => (
               <tr key={r.guru_id} className={i % 2 ? "bg-[#f5f3ec]" : "bg-white"}>
                 <td className="p-4 font-medium">{r.guru_nama}</td>
                 <td className="p-4">{r.total_sesi}</td>
                 <td className="p-4">{r.sudah_absen}</td>
+                <td className="p-4 text-emerald-700 font-semibold">{r.on_time ?? "-"}</td>
+                <td className="p-4 text-orange-700 font-semibold">{r.late ?? "-"}</td>
                 <td className="p-4 text-[#872727]">{r.belum_absen}</td>
                 <td className="p-4">
                   <div className="flex items-center gap-2">
@@ -512,7 +529,7 @@ function RekapGuruTab({ user }) {
                 </td>
               </tr>
             ))}
-            {!loading && rows.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-[#5c5a52]">Tidak ada data</td></tr>}
+            {!loading && rows.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-[#5c5a52]">Tidak ada data</td></tr>}
           </tbody>
         </table>
       </div>

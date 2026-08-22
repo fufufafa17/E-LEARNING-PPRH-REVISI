@@ -19,6 +19,7 @@ import {
   X,
   ClipboardText as ClipList,
   CheckSquare,
+  Eye,
 } from "@phosphor-icons/react";
 
 const NAV = [
@@ -26,7 +27,8 @@ const NAV = [
   { to: "/users", label: "Pengguna", icon: UsersIcon, roles: ["admin"] },
   { to: "/master-data", label: "Data Master", icon: Database, roles: ["admin"] },
   { to: "/jadwal", label: "Jadwal", icon: Calendar, roles: ["admin", "guru"] },
-  { to: "/kbm", label: "KBM Harian", icon: ChalkboardTeacher, roles: ["guru", "admin"] },
+  { to: "/kbm", label: "KBM Harian", icon: ChalkboardTeacher, roles: ["guru"] },
+  { to: "/monitoring-kbm", label: "Monitoring KBM", icon: Eye, roles: ["admin"] },
   { to: "/absensi", label: "Absensi", icon: CheckSquare, roles: ["admin", "guru"] },
   { to: "/ujian", label: "Soal Ujian", icon: FileText, roles: ["guru", "admin"] },
   { to: "/rekap-soal", label: "Rekap Soal", icon: ClipboardText, roles: ["admin"] },

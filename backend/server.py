@@ -872,12 +872,26 @@ async def rekap_absensi_guru(
             hari = HARI_ID[d.weekday()]
             total_sesi += sum(1 for j in my_jadwal if j["hari"] == hari)
         sudah = len([a for a in absensis if a["guru_id"] == g["id"]])
+        on_time = 0
+        late = 0
+        for a in absensis:
+            if a["guru_id"] != g["id"]:
+                continue
+            jd = next((x for x in jadwals if x["id"] == a.get("jadwal_id")), None)
+            if not jd:
+                continue
+            st, _mins = _compute_absen_status(a["tanggal"], jd["jam_mulai"], a["created_at"])
+            if st == "on_time":
+                on_time += 1
+            else:
+                late += 1
         belum = max(0, total_sesi - sudah)
         persen = round((sudah / total_sesi) * 100, 1) if total_sesi else 0.0
         rows.append({
             "guru_id": g["id"], "guru_nama": g.get("name", "-"),
             "total_sesi": total_sesi, "sudah_absen": sudah,
             "belum_absen": belum, "persen": persen,
+            "on_time": on_time, "late": late,
         })
     rows.sort(key=lambda r: r["guru_nama"].lower())
     return {"rows": rows, "from": from_, "to": to}
@@ -948,6 +962,90 @@ async def export_rekap_absensi_santri(
     )
     return Response(content=pdf, media_type="application/pdf",
                     headers={"Content-Disposition": f"inline; filename=\"rekap-absensi-santri-{from_}_{to}.pdf\""})
+
+# ========== MONITORING KBM (Admin only) ==========
+LATE_THRESHOLD_MIN = int(os.environ.get("LATE_THRESHOLD_MINUTES", "10"))
+WIB_OFFSET_H = int(os.environ.get("TZ_OFFSET_HOURS", "7"))
+
+def _compute_absen_status(tanggal: str, jam_mulai: str, created_at: str, threshold: int = None):
+    from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+    thr = threshold if threshold is not None else LATE_THRESHOLD_MIN
+    tz = _tz(_td(hours=WIB_OFFSET_H))
+    try:
+        sched = _dt.fromisoformat(f"{tanggal}T{jam_mulai}:00").replace(tzinfo=tz)
+        dt = _dt.fromisoformat(str(created_at).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=_tz.utc)
+        dt = dt.astimezone(tz)
+    except Exception:
+        return ("on_time", 0)
+    diff_min = int(round((dt - sched).total_seconds() / 60))
+    if diff_min <= thr:
+        return ("on_time", max(0, diff_min))
+    return ("late", diff_min)
+
+@api.get("/monitoring-kbm")
+async def monitoring_kbm(tanggal: Optional[str] = None, user: dict = Depends(require_admin)):
+    from datetime import datetime as _dt, timezone as _tz, timedelta as _td, date as _date, time as _time
+    tz = _tz(_td(hours=WIB_OFFSET_H))
+    now_local = _dt.now(tz)
+    tgl = tanggal or now_local.date().isoformat()
+    hari = HARI_ID[_date.fromisoformat(tgl).weekday()]
+    holiday = await db.kalender.find_one({"tanggal": tgl, "jenis": "libur"})
+    jadwals = await db.jadwal.find({"hari": hari}, {"_id": 0}).to_list(500)
+    absensis = await db.absensi_guru.find({"tanggal": tgl}, {"_id": 0}).to_list(500)
+    users_ = await db.users.find({"role": "guru"}, {"_id": 0, "password_hash": 0}).to_list(500)
+    mapel_map = {m["id"]: m async for m in db.mapel.find({}, {"_id": 0})}
+    kelas_map = {k["id"]: k async for k in db.kelas.find({}, {"_id": 0})}
+    user_map = {u["id"]: u for u in users_}
+    rows = []
+    for j in sorted(jadwals, key=lambda x: x["jam_mulai"]):
+        a = next((x for x in absensis if x["jadwal_id"] == j["id"] and x["guru_id"] == j["guru_id"]), None)
+        row = {
+            "jadwal_id": j["id"], "hari": j["hari"],
+            "jam_mulai": j["jam_mulai"], "jam_selesai": j["jam_selesai"],
+            "guru_id": j["guru_id"],
+            "guru_nama": user_map.get(j["guru_id"], {}).get("name", "-"),
+            "mapel_nama": mapel_map.get(j["mapel_id"], {}).get("nama", "-"),
+            "kelas_nama": kelas_map.get(j["kelas_id"], {}).get("nama", "-"),
+            "absen_at": a["created_at"] if a else None,
+            "selfie_path": a["selfie_path"] if a else None,
+            "minutes_late": 0,
+        }
+        if a:
+            st, mins = _compute_absen_status(tgl, j["jam_mulai"], a["created_at"])
+            row["status"] = st
+            row["minutes_late"] = mins
+        else:
+            try:
+                jm_h, jm_m = map(int, j["jam_mulai"].split(":"))
+                sched_time = _time(jm_h, jm_m)
+                sched_dt = _dt.combine(_date.fromisoformat(tgl), sched_time, tzinfo=tz)
+            except Exception:
+                sched_dt = now_local
+            if tgl < now_local.date().isoformat():
+                row["status"] = "missed"
+            elif tgl == now_local.date().isoformat() and now_local >= sched_dt:
+                row["status"] = "belum_absen"
+                row["minutes_late"] = int((now_local - sched_dt).total_seconds() / 60)
+            else:
+                row["status"] = "belum_mulai"
+        rows.append(row)
+    summary = {
+        "on_time": sum(1 for r in rows if r["status"] == "on_time"),
+        "late": sum(1 for r in rows if r["status"] == "late"),
+        "belum_absen": sum(1 for r in rows if r["status"] == "belum_absen"),
+        "missed": sum(1 for r in rows if r["status"] == "missed"),
+        "belum_mulai": sum(1 for r in rows if r["status"] == "belum_mulai"),
+        "total": len(rows),
+    }
+    return {
+        "tanggal": tgl, "hari": hari, "libur": bool(holiday),
+        "libur_keterangan": holiday.get("keterangan") if holiday else None,
+        "rows": rows, "summary": summary,
+        "threshold_min": LATE_THRESHOLD_MIN,
+        "now": now_local.isoformat(),
+    }
 
 # ========== STARTUP: seed admin & indexes ==========
 @app.on_event("startup")
