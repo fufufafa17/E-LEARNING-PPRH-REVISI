@@ -17,20 +17,27 @@ export default function KBM() {
   const [kelas, setKelas] = useState([]);
   const [selected, setSelected] = useState(null);
   const [absensiGuru, setAbsensiGuru] = useState([]);
+  const [absensiSantri, setAbsensiSantri] = useState([]);
 
   const load = async () => {
-    const [j, m, k, a] = await Promise.all([
+    const [j, m, k, a, s] = await Promise.all([
       api.get("/jadwal"), api.get("/mapel"), api.get("/kelas"),
       api.get(`/absensi-guru?tanggal=${tanggal}&guru_id=${user.id}`),
+      api.get(`/absensi-santri?tanggal=${tanggal}`),
     ]);
     setJadwals(j.data.filter(x => x.guru_id === user.id));
     setMapel(m.data); setKelas(k.data);
     setAbsensiGuru(a.data);
+    setAbsensiSantri(s.data);
   };
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [tanggal]);
 
   const hariIni = HARI[new Date(tanggal).getDay()];
   const jadwalHariIni = jadwals.filter(j => j.hari === hariIni);
+
+  const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; };
+  const isPastToday = tanggal < todayISO();
+  const isFuture = tanggal > todayISO();
 
   return (
     <div>
@@ -45,8 +52,13 @@ export default function KBM() {
           <div className="grid gap-4">
             {jadwalHariIni.map(j => {
               const isAbsen = absensiGuru.some(a => a.jadwal_id === j.id);
+              const isAbsenSantriDone = absensiSantri.some(a => a.jadwal_id === j.id);
+              const jadwalEnded = isPastToday || (tanggal === todayISO() && nowHM() > j.jam_selesai);
+              const jadwalNotStarted = isFuture || (tanggal === todayISO() && nowHM() < j.jam_mulai);
               const m = mapel.find(x => x.id === j.mapel_id);
               const k = kelas.find(x => x.id === j.kelas_id);
+              const guruBtnDisabled = isAbsen || jadwalEnded || jadwalNotStarted;
+              const santriBtnDisabled = isAbsenSantriDone || jadwalEnded || jadwalNotStarted;
               return (
                 <div key={j.id} className="card-flat p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4">
@@ -55,18 +67,34 @@ export default function KBM() {
                       <div className="font-display text-2xl">{m?.nama || "-"}</div>
                       <div className="text-sm text-[#5c5a52]">Kelas {k?.nama || "-"}</div>
                     </div>
-                    {isAbsen ? (
-                      <Pill variant="hadir"><CheckCircle size={14} weight="bold" /> Sudah Absen</Pill>
-                    ) : (
-                      <Pill variant="menunggu">Belum Absen</Pill>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {jadwalEnded && <Pill variant="belum">Sesi Selesai</Pill>}
+                      {jadwalNotStarted && <Pill variant="belum">Belum Mulai</Pill>}
+                      {isAbsen ? (
+                        <Pill variant="hadir"><CheckCircle size={14} weight="bold" /> Guru: Sudah Absen</Pill>
+                      ) : !jadwalEnded && (
+                        <Pill variant="menunggu">Guru: Belum Absen</Pill>
+                      )}
+                      {isAbsenSantriDone && <Pill variant="hadir">Santri: Sudah Diabsen</Pill>}
+                    </div>
                   </div>
                   <div className="mt-5 grid sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                    <Btn onClick={() => setSelected({ mode: "absen-guru", jadwal: j })} data-testid={`absen-guru-${j.id}`}>
-                      <Camera size={16} weight="bold" /> Absen Diri (Selfie)
+                    <Btn
+                      onClick={() => !guruBtnDisabled && setSelected({ mode: "absen-guru", jadwal: j })}
+                      disabled={guruBtnDisabled}
+                      className={guruBtnDisabled ? "opacity-50 cursor-not-allowed" : ""}
+                      data-testid={`absen-guru-${j.id}`}
+                    >
+                      <Camera size={16} weight="bold" /> {isAbsen ? "Selfie Terkirim" : "Absen Diri (Selfie)"}
                     </Btn>
-                    <Btn variant="outline" onClick={() => setSelected({ mode: "absen-santri", jadwal: j, kelas_id: j.kelas_id })} data-testid={`absen-santri-${j.id}`}>
-                      Absen Santri
+                    <Btn
+                      variant="outline"
+                      onClick={() => !santriBtnDisabled && setSelected({ mode: "absen-santri", jadwal: j, kelas_id: j.kelas_id })}
+                      disabled={santriBtnDisabled}
+                      className={santriBtnDisabled ? "opacity-50 cursor-not-allowed" : ""}
+                      data-testid={`absen-santri-${j.id}`}
+                    >
+                      {isAbsenSantriDone ? "Santri Sudah Diabsen" : "Absen Santri"}
                     </Btn>
                     <Btn variant="outline" onClick={() => setSelected({ mode: "materi", jadwal: j })} data-testid={`materi-${j.id}`}>
                       <UploadSimple size={16} weight="bold" /> Materi

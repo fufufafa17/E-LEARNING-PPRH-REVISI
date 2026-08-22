@@ -32,7 +32,7 @@ const NAV = [
   { to: "/absensi", label: "Absensi", icon: CheckSquare, roles: ["admin", "guru"] },
   { to: "/ujian", label: "Soal Ujian", icon: FileText, roles: ["guru", "admin"] },
   { to: "/rekap-soal", label: "Rekap Soal", icon: ClipboardText, roles: ["admin"] },
-  { to: "/kelas", label: "Kelas Saya", icon: BookOpenText, roles: ["guru"] },
+  { to: "/kelas", label: "Wali Kelas", icon: BookOpenText, roles: ["guru"] },
   { to: "/izin", label: "Izin Guru", icon: Envelope, roles: ["admin", "guru"] },
   { to: "/audit-log", label: "Audit Log", icon: ShieldCheck, roles: ["admin"] },
 ];
@@ -58,7 +58,9 @@ export default function Shell() {
   }, []);
 
   const unread = notifs.filter((n) => !n.read).length;
-  const items = NAV.filter((n) => n.roles.includes(user?.role));
+  const items = NAV
+    .filter((n) => n.roles.includes(user?.role))
+    .filter((n) => !(n.to === "/kelas" && user?.role === "guru" && !user?.is_wali_kelas));
 
   return (
     <div className="min-h-screen bg-[#fafaf7] flex">

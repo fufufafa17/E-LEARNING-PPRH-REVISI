@@ -1,0 +1,36 @@
+{
+  "reg_guru": {
+    "email": "test_reg_673767@example.com",
+    "password": "guru12345",
+    "id": "6eabf55f-44c8-4ca7-9694-a4fc281578d7"
+  },
+  "wk_guru": {
+    "email": "test_wk_673767@example.com",
+    "password": "guru12345",
+    "id": "087dce2a-be5e-44eb-a8a2-9ab61126f797"
+  },
+  "kelas_id": "7040b362-960d-4adb-9fff-50949544ccc7",
+  "jadwal_ids": {
+    "ended": "a2a92628-4f56-47b3-afe7-9b8179c2f002",
+    "future": "6e5cb941-a95a-4eff-80f4-b68c65e9e121",
+    "active": "1a637e6e-612d-4907-bc66-4bebfd7f92fa",
+    "wk_active": "4598c1a4-b9e8-4604-94d9-87c3d2feac28"
+  },
+  "jadwal_times": {
+    "ended": {
+      "jam_mulai": "11:44",
+      "jam_selesai": "13:14"
+    },
+    "future": {
+      "jam_mulai": "14:44",
+      "jam_selesai": "15:44"
+    },
+    "active": {
+      "jam_mulai": "13:39",
+      "jam_selesai": "14:44"
+    }
+  },
+  "hari": "Sabtu",
+  "absensi_guru_posted": true,
+  "absensi_santri_posted": true
+}

@@ -11,12 +11,15 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 export default function Absensi() {
   const { user } = useAuth();
   const [tab, setTab] = useState("guru");
-  const TABS = [
-    { key: "guru", label: "Absensi Guru" },
-    { key: "santri", label: "Absensi Santri" },
-    { key: "rekap-guru", label: "Rekap Guru" },
-    { key: "rekap-santri", label: "Rekap Santri" },
+  const canSeeRekapGuru = user?.role === "admin";
+  const canSeeRekapSantri = user?.role === "admin" || (user?.role === "guru" && user?.is_wali_kelas);
+  const ALL_TABS = [
+    { key: "guru", label: "Absensi Guru", allowed: true },
+    { key: "santri", label: "Absensi Santri", allowed: true },
+    { key: "rekap-guru", label: "Rekap Guru", allowed: canSeeRekapGuru },
+    { key: "rekap-santri", label: "Rekap Santri", allowed: canSeeRekapSantri },
   ];
+  const TABS = ALL_TABS.filter(t => t.allowed);
   return (
     <div>
       <Section title="Absensi" subtitle="Riwayat & rekap absensi guru & santri">
@@ -34,8 +37,8 @@ export default function Absensi() {
         </div>
         {tab === "guru" && <AbsensiGuruTab user={user} />}
         {tab === "santri" && <AbsensiSantriTab user={user} />}
-        {tab === "rekap-guru" && <RekapGuruTab user={user} />}
-        {tab === "rekap-santri" && <RekapSantriTab user={user} />}
+        {tab === "rekap-guru" && canSeeRekapGuru && <RekapGuruTab user={user} />}
+        {tab === "rekap-santri" && canSeeRekapSantri && <RekapSantriTab user={user} />}
       </Section>
     </div>
   );

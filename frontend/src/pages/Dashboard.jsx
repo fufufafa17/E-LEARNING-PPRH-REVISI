@@ -103,7 +103,7 @@ function GuruDash({ stats, user }) {
           </Link>
           <Link to="/kelas" className="card-flat p-8 hover:-translate-y-0.5 transition-transform">
             <BookOpenText size={32} weight="bold" className="mb-3" />
-            <div className="font-display text-2xl mb-1">Kelas Saya</div>
+            <div className="font-display text-2xl mb-1">Wali Kelas</div>
             <div className="text-sm text-[#5c5a52]">Rekap absensi & nilai per kelas</div>
           </Link>
           <Link to="/izin" className="card-flat p-8 hover:-translate-y-0.5 transition-transform">

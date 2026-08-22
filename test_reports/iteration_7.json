@@ -1,0 +1,46 @@
+{
+  "summary": "Frontend-only verification of 3 bug fixes: (1) KBM guru buttons disable after absen and by session time window, (2) Absensi tabs role-gated, (3) Sidebar 'Wali Kelas' visibility. Set up 2 test guru (regular + wali_kelas), created kelas/mapel/3 jadwals today (ended/future/active-with-absensi-submitted). All 21 verification points PASS.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard (guru with is_wali_kelas=true) — Aksi Harian card", "issues": ["Card still titled 'Kelas Saya' with subtitle 'Rekap absensi & nilai per kelas'. Sidebar was renamed to 'Wali Kelas' but Dashboard.jsx card label was not updated. Consider renaming for consistency (not part of original review scope, but a naming inconsistency)."]}
+    ]
+  },
+  "verified_scenarios": [
+    "KBM active jadwal (jam_mulai<now<jam_selesai) + POST absensi-guru submitted: Absen Diri button DISABLED (opacity-50) with label 'Selfie Terkirim'. Pill 'Guru: Sudah Absen' visible.",
+    "KBM active jadwal + POST absensi-santri submitted: Absen Santri button DISABLED with label 'Santri Sudah Diabsen'. Pill 'Santri: Sudah Diabsen' visible.",
+    "KBM ended jadwal (jam_selesai<now): both buttons DISABLED, pill 'Sesi Selesai' rendered, labels remain 'Absen Diri (Selfie)' / 'Absen Santri' (unclicked state).",
+    "KBM future jadwal (jam_mulai>now): both buttons DISABLED, pill 'Belum Mulai' rendered.",
+    "Absensi tabs, regular guru (is_wali_kelas=false): exactly 2 tabs — 'Absensi Guru' + 'Absensi Santri'. Rekap Guru and Rekap Santri absent.",
+    "Absensi tabs, wali_kelas guru: 3 tabs — 'Absensi Guru', 'Absensi Santri', 'Rekap Santri'. Rekap Guru absent.",
+    "Absensi tabs, admin: all 4 tabs — 'Absensi Guru', 'Absensi Santri', 'Rekap Guru', 'Rekap Santri'.",
+    "Sidebar regular guru: nav-kelas absent (Wali Kelas menu hidden).",
+    "Sidebar wali_kelas guru: nav-kelas present with label 'Wali Kelas' (not 'Kelas Saya'). Clicking navigates to /kelas.",
+    "Sidebar admin: nav-kelas absent (unchanged, admin never had it).",
+    "Regression: Admin still sees nav-monitoring-kbm (Monitoring KBM), guru still sees nav-kbm (KBM Harian). Login/logout flow works normally."
+  ],
+  "critical_code_review_comments": [
+    "KBM.jsx isPastToday/isFuture/nowHM helpers correctly compute jadwalEnded/jadwalNotStarted using string HH:MM comparison — safe because both operands are zero-padded HH:MM.",
+    "Absensi.jsx correctly gates Rekap tabs both in TABS array filter AND in body rendering (double defense — good).",
+    "Shell.jsx filter for /kelas checks user?.role === 'guru' && !user?.is_wali_kelas — correct. Admin never had /kelas (roles: ['guru']).",
+    "Minor: Dashboard.jsx Aksi Harian card still labeled 'Kelas Saya' — inconsistent with sidebar rename. Not blocking but worth updating."
+  ],
+  "test_report_links": [
+    "/app/backend/tests/setup_test_data.py",
+    "/app/test_reports/setup_data.json",
+    "/app/test_reports/kbm_regular_guru.png",
+    "/app/test_reports/wk_sidebar.png"
+  ],
+  "action_items": [
+    "Optional: rename Dashboard 'Kelas Saya' card to 'Wali Kelas' to match sidebar naming."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "not re-tested (frontend only per instructions)", "frontend": "100% (21/21 verification points)" },
+  "test_credentials": "Admin: salamalfi612@gmail.com/admin123. Regular guru: test_reg_673767@example.com/guru12345. Wali kelas guru: test_wk_673767@example.com/guru12345.",
+  "seed_data_creation": "Created TEST_K_673767 kelas, TEST_M_673767 mapel, 4 jadwal on today (Sabtu) for 2 guru, submitted 1 absensi-guru + 1 absensi-santri (empty items) for the active jadwal.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All 3 requested bug fixes verified working. Test data seeded (see /app/test_reports/setup_data.json). Jadwal times are pinned to today's real-time HH:MM window — if re-running tests after some hours, the ended/future jadwals may shift status; re-run setup_test_data.py to reset windows."
+}
